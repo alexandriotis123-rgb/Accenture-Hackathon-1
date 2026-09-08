@@ -20,7 +20,7 @@ def health():
 def chat(request: ChatRequest):
     result = graph_app.invoke({
         "message": request.message,
-        "response": "",
+        "response": None,
     })
 
     return {

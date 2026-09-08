@@ -10,7 +10,7 @@ load_dotenv()
 
 class State(TypedDict):
     message: str
-    response: str
+    response: str | None
 
 
 llm = AzureChatOpenAI(

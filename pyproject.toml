@@ -15,7 +15,7 @@ dependencies = [
     "langfuse>=4.15.1",
     "langgraph>=1.2.11",
     "python-dotenv>=1.2.3",
-    "uvicorn[standard]>=0.52.4",
+    "uvicorn>=0.52.4",
 ]
 
 [project.scripts]
