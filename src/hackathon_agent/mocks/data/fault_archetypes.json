@@ -1,0 +1,155 @@
+{
+  "db_pool_exhaustion": {
+    "title": "Database connection pool exhaustion",
+    "detect_terms": ["connection timeout", "connection pool", "database connection", "pool exhausted", "timeout acquiring", "connections at 100"],
+    "faulty_metrics": {
+      "db_pool_utilization_pct": 100.0,
+      "db_connection_wait_ms": 4800.0,
+      "error_rate_pct": 18.0,
+      "cpu_pct": 42.0,
+      "memory_pct": 61.0
+    },
+    "healthy_metrics": {
+      "db_pool_utilization_pct": 47.0,
+      "db_connection_wait_ms": 12.0,
+      "error_rate_pct": 0.4,
+      "cpu_pct": 39.0,
+      "memory_pct": 58.0
+    },
+    "log_lines": [
+      "ERROR HikariPool-1 - Connection is not available, request timed out after 30000ms",
+      "ERROR Timeout acquiring connection from pool (active=100, idle=0, waiting=87)",
+      "WARN  Payment authorisation retry 3/3 failed: java.sql.SQLTransientConnectionException",
+      "ERROR Transaction rolled back: could not obtain database connection"
+    ],
+    "kb_article": "KB-1007",
+    "resolved_by": ["scale_connection_pool"],
+    "plausible_but_ineffective": ["restart_service"]
+  },
+  "jwt_signing_key_mismatch": {
+    "title": "Token signing key / configuration mismatch",
+    "detect_terms": ["token validation", "signature", "login fail", "jwt", "authentication", "unauthorized", "signing"],
+    "faulty_metrics": {
+      "token_validation_failure_rate_pct": 62.0,
+      "login_failure_rate_pct": 47.0,
+      "idp_latency_ms": 118.0,
+      "cpu_pct": 22.0,
+      "memory_pct": 44.0
+    },
+    "healthy_metrics": {
+      "token_validation_failure_rate_pct": 0.2,
+      "login_failure_rate_pct": 1.1,
+      "idp_latency_ms": 112.0,
+      "cpu_pct": 21.0,
+      "memory_pct": 43.0
+    },
+    "log_lines": [
+      "ERROR JWT signature verification failed for issuer https://idp.internal/realms/corp",
+      "ERROR kid 'sig-2026-03' not present in cached JWKS document (cached 41h ago)",
+      "WARN  Falling back to secondary verification key: no match",
+      "INFO  Identity provider health probe OK latency=118ms"
+    ],
+    "kb_article": "KB-2013",
+    "resolved_by": ["rotate_signing_key"],
+    "plausible_but_ineffective": ["restart_service"]
+  },
+  "slow_query_missing_index": {
+    "title": "Database query degradation from missing index",
+    "detect_terms": ["response time", "slow", "latency", "degradation", "performance", "query", "timeout increased"],
+    "faulty_metrics": {
+      "p95_response_ms": 4800.0,
+      "db_query_p95_ms": 4200.0,
+      "cpu_pct": 38.0,
+      "memory_pct": 52.0,
+      "rows_scanned_per_query": 2400000.0
+    },
+    "healthy_metrics": {
+      "p95_response_ms": 310.0,
+      "db_query_p95_ms": 44.0,
+      "cpu_pct": 36.0,
+      "memory_pct": 51.0,
+      "rows_scanned_per_query": 1200.0
+    },
+    "log_lines": [
+      "WARN  Slow query detected 4218ms: SELECT * FROM orders WHERE customer_id = ? AND status = ?",
+      "WARN  Query planner chose Seq Scan on orders (rows=2400000) - no usable index",
+      "INFO  Connection pool healthy (utilization=31%)",
+      "WARN  Request p95 latency 4.8s exceeds SLO of 800ms"
+    ],
+    "kb_article": "KB-3021",
+    "resolved_by": ["rebuild_query_index"],
+    "plausible_but_ineffective": ["clear_query_cache", "restart_service"]
+  },
+  "memory_leak_oom": {
+    "title": "Memory leak leading to OOM kills",
+    "detect_terms": ["memory", "oom", "out of memory", "crash", "restart loop", "pod killed"],
+    "faulty_metrics": {
+      "memory_pct": 97.0,
+      "oom_kills_1h": 4.0,
+      "cpu_pct": 60.0,
+      "error_rate_pct": 9.0
+    },
+    "healthy_metrics": {
+      "memory_pct": 54.0,
+      "oom_kills_1h": 0.0,
+      "cpu_pct": 41.0,
+      "error_rate_pct": 0.3
+    },
+    "log_lines": [
+      "ERROR java.lang.OutOfMemoryError: Java heap space",
+      "WARN  Container terminated reason=OOMKilled restartCount=4",
+      "WARN  Heap utilisation 97% after full GC"
+    ],
+    "kb_article": "KB-4008",
+    "resolved_by": ["restart_service"],
+    "plausible_but_ineffective": []
+  },
+  "upstream_dependency_failure": {
+    "title": "Upstream dependency returning errors",
+    "detect_terms": ["upstream", "dependency", "503", "gateway", "third party", "provider"],
+    "faulty_metrics": {
+      "upstream_error_rate_pct": 71.0,
+      "upstream_latency_ms": 9500.0,
+      "cpu_pct": 18.0,
+      "error_rate_pct": 34.0
+    },
+    "healthy_metrics": {
+      "upstream_error_rate_pct": 0.6,
+      "upstream_latency_ms": 210.0,
+      "cpu_pct": 17.0,
+      "error_rate_pct": 0.5
+    },
+    "log_lines": [
+      "ERROR upstream connect error or disconnect/reset before headers (503)",
+      "WARN  Circuit breaker OPEN threshold not reached, still forwarding traffic",
+      "ERROR Dependency 'card-gateway' returned 503 for 71% of requests"
+    ],
+    "kb_article": "KB-5002",
+    "resolved_by": ["enable_circuit_breaker"],
+    "plausible_but_ineffective": []
+  },
+  "generic_elevated_errors": {
+    "title": "Elevated error rate, cause not yet localised",
+    "detect_terms": [],
+    "faulty_metrics": {
+      "error_rate_pct": 12.0,
+      "cpu_pct": 55.0,
+      "memory_pct": 63.0,
+      "p95_response_ms": 1400.0
+    },
+    "healthy_metrics": {
+      "error_rate_pct": 0.5,
+      "cpu_pct": 40.0,
+      "memory_pct": 55.0,
+      "p95_response_ms": 320.0
+    },
+    "log_lines": [
+      "ERROR Unhandled exception in request pipeline",
+      "WARN  Error rate 12% over 15m window exceeds 1% SLO",
+      "INFO  No single failing dependency identified"
+    ],
+    "kb_article": "KB-9001",
+    "resolved_by": ["restart_service"],
+    "plausible_but_ineffective": []
+  }
+}

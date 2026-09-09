@@ -1,0 +1,58 @@
+[
+  {
+    "article_id": "KB-1007",
+    "title": "Database connection pool exhaustion",
+    "symptoms": ["connection timeout", "pool utilization at or near 100%", "rising connection wait time", "transactions rolled back"],
+    "diagnosis": "The service cannot obtain a connection because every pooled connection is checked out. Application CPU and memory are typically normal, which distinguishes this from resource saturation.",
+    "resolution": "Increase the pool ceiling (scale_connection_pool) and investigate long-running or leaked transactions holding connections.",
+    "tags": ["database", "pool", "timeout", "saturation"]
+  },
+  {
+    "article_id": "KB-2013",
+    "title": "Token validation failures after signing key rotation",
+    "symptoms": ["JWT signature verification failed", "kid not found in JWKS", "login failures", "identity provider latency normal"],
+    "diagnosis": "The service is validating tokens against a stale JWKS cache. Normal identity-provider latency indicates the provider itself is healthy, pointing at a signing key or configuration mismatch rather than an outage.",
+    "resolution": "Rotate/refresh the signing key material (rotate_signing_key) so the cached JWKS matches the issuer's current key set.",
+    "tags": ["authentication", "jwt", "configuration", "keys"]
+  },
+  {
+    "article_id": "KB-3021",
+    "title": "Query degradation from missing or unusable index",
+    "symptoms": ["response time increase", "database query latency increase", "sequential scan in query plan", "CPU normal"],
+    "diagnosis": "Query latency dominates total response time while CPU stays normal, indicating the database is scanning far more rows than necessary rather than the service being compute-bound.",
+    "resolution": "Rebuild or create the supporting index (rebuild_query_index). Clearing a query cache does not help when the plan itself is scanning.",
+    "tags": ["performance", "database", "query", "index"]
+  },
+  {
+    "article_id": "KB-4008",
+    "title": "Memory leak causing OOM kills",
+    "symptoms": ["memory utilization above 95%", "OOMKilled", "rising restart count", "OutOfMemoryError"],
+    "diagnosis": "Heap grows until the container is killed. Restarts recover service temporarily while the leak is fixed.",
+    "resolution": "Restart the affected instances (restart_service) to restore capacity, then capture a heap dump for the owning team.",
+    "tags": ["infrastructure", "memory", "oom"]
+  },
+  {
+    "article_id": "KB-5002",
+    "title": "Upstream dependency failure",
+    "symptoms": ["upstream 503", "upstream error rate elevated", "upstream latency elevated", "local CPU low"],
+    "diagnosis": "Errors originate from a downstream dependency rather than the service itself; local resources are idle because requests fail upstream.",
+    "resolution": "Enable the circuit breaker (enable_circuit_breaker) to shed load and fail fast while the dependency recovers.",
+    "tags": ["infrastructure", "dependency", "resilience"]
+  },
+  {
+    "article_id": "KB-9001",
+    "title": "Elevated error rate with no localised cause",
+    "symptoms": ["error rate above SLO", "no single failing dependency"],
+    "diagnosis": "Error rate exceeds SLO but no single signal dominates. Treat as unlocalised until further evidence narrows it.",
+    "resolution": "Restart the service (restart_service) to clear transient state, and escalate to the owning team if the error rate returns.",
+    "tags": ["general", "triage"]
+  },
+  {
+    "article_id": "KB-6004",
+    "title": "Distinguishing saturation from contention",
+    "symptoms": ["high latency", "normal CPU"],
+    "diagnosis": "When latency is high but CPU and memory are normal, the bottleneck is almost always waiting on an external resource (locks, pools, dependencies) rather than compute capacity.",
+    "resolution": "Inspect pool utilisation, query latency and upstream error rates before scaling compute.",
+    "tags": ["general", "performance", "method"]
+  }
+]

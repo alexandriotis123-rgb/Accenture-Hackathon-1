@@ -1,0 +1,32 @@
+{
+  "payment-service": {
+    "tier": "critical",
+    "owner": "payments-platform",
+    "dependencies": ["postgres-primary", "card-gateway"],
+    "active_fault": "db_pool_exhaustion"
+  },
+  "identity-service": {
+    "tier": "critical",
+    "owner": "identity-and-access",
+    "dependencies": ["idp-keycloak", "redis-sessions"],
+    "active_fault": "jwt_signing_key_mismatch"
+  },
+  "order-service": {
+    "tier": "standard",
+    "owner": "order-management",
+    "dependencies": ["postgres-orders", "inventory-service"],
+    "active_fault": "slow_query_missing_index"
+  },
+  "notification-service": {
+    "tier": "standard",
+    "owner": "platform-messaging",
+    "dependencies": ["smtp-relay", "push-gateway"],
+    "active_fault": "upstream_dependency_failure"
+  },
+  "inventory-service": {
+    "tier": "standard",
+    "owner": "order-management",
+    "dependencies": ["postgres-inventory"],
+    "active_fault": "memory_leak_oom"
+  }
+}
