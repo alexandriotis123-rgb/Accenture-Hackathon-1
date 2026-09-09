@@ -1,28 +1,38 @@
+"""FastAPI application entry point.
+
+Run locally:   uv run uvicorn hackathon_agent.main:app --reload
+Run in Docker: docker compose up --build
+"""
+
+from __future__ import annotations
+
+import logging
+
 from fastapi import FastAPI
-from pydantic import BaseModel
 
-from hackathon_agent.graph import app as graph_app
+from hackathon_agent.api import router
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)-8s %(name)s :: %(message)s",
+)
+
+app = FastAPI(
+    title="AI-Powered IT Incident Resolution Agent",
+    description=(
+        "A stateful LangGraph agent that triages, investigates, diagnoses, "
+        "remediates and verifies IT incidents against simulated enterprise systems."
+    ),
+    version="1.0.0",
+)
+
+app.include_router(router)
 
 
-app = FastAPI()
-
-
-class ChatRequest(BaseModel):
-    message: str
-
-
-@app.get("/")
-def health():
-    return {"status": "ok"}
-
-
-@app.post("/chat")
-def chat(request: ChatRequest):
-    result = graph_app.invoke({
-        "message": request.message,
-        "response": None,
-    })
-
+@app.get("/", include_in_schema=False)
+def root() -> dict[str, str]:
     return {
-        "response": result["response"]
+        "service": "AI-Powered IT Incident Resolution Agent",
+        "docs": "/docs",
+        "health": "/health",
     }

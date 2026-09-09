@@ -1,7 +1,11 @@
-.venv
-.git
+.venv/
+.git/
 .env
-__pycache__
+__pycache__/
 *.pyc
-.pytest_cache
-.vscode
+.pytest_cache/
+.vscode/
+.ruff_cache/
+*.sqlite
+data/
+docs/
