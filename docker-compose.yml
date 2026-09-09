@@ -1,8 +1,172 @@
+# Default:  docker compose up --build            -> the agent alone
+# With obs: docker compose --profile langfuse up --build  -> agent + Langfuse
+#
+# The Langfuse stack sits behind a profile deliberately: the agent must come up
+# on a clean machine without waiting on ClickHouse, and tracing is optional at
+# runtime.
+
 services:
+  # No service below sets `container_name`. Docker container names are global
+  # to the daemon, not scoped to the compose project, so a fixed name collides
+  # with any other project (or any teammate's stack) using the same one.
+  # Compose names them `<project>-<service>-<n>` instead, which never clashes.
   agent:
     build: .
-    container_name: hackathon-agent
     ports:
       - "8000:8000"
+    # Optional so a clean clone runs with `docker compose up --build` before
+    # anyone has created a .env. Copy .env.example to .env to configure it.
     env_file:
-      - .env
+      - path: .env
+        required: false
+    environment:
+      CHECKPOINT_DB: /app/data/checkpoints.sqlite
+      # Inside the container, `localhost` is the agent itself. When the
+      # langfuse profile is running, reach it by its compose service name.
+      # Override in .env to point at Langfuse Cloud or a host-run instance.
+      LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-http://langfuse-web:3000}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-pk-lf-0000000000000000000000000000000000}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-sk-lf-0000000000000000000000000000000000}
+    volumes:
+      - agent-data:/app/data
+    restart: unless-stopped
+
+  # -- Langfuse (optional) -------------------------------------------------
+  langfuse-web:
+    image: langfuse/langfuse:3
+    profiles: ["langfuse"]
+    depends_on:
+      langfuse-postgres:
+        condition: service_healthy
+      langfuse-clickhouse:
+        condition: service_healthy
+      langfuse-minio:
+        condition: service_healthy
+    ports:
+      - "${LANGFUSE_PORT:-3002}:3000"
+    environment:
+      DATABASE_URL: postgresql://postgres:${LANGFUSE_DB_PASSWORD:-change-me-postgres}@langfuse-postgres:5432/postgres
+      NEXTAUTH_URL: http://localhost:3000
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-change-me-nextauth}
+      SALT: ${LANGFUSE_SALT:-change-me-salt}
+      ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
+      CLICKHOUSE_URL: http://langfuse-clickhouse:8123
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-change-me-clickhouse}
+      CLICKHOUSE_MIGRATION_URL: clickhouse://langfuse-clickhouse:9000
+      # Single-node ClickHouse has no Zookeeper, so migrations must use
+      # MergeTree rather than ReplicatedMergeTree ... ON CLUSTER.
+      CLICKHOUSE_CLUSTER_ENABLED: "false"
+      REDIS_CONNECTION_STRING: redis://langfuse-redis:6379
+      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://langfuse-minio:9000
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: minio
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-change-me-minio}
+      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
+      # Headless bootstrap: creates the org, project, login user and API keys
+      # on first start, so `docker compose --profile langfuse up` yields a
+      # working traced system with no clicking through the UI.
+      # These are local-only bootstrap values for a throwaway container, not
+      # credentials to anything real. Override them in .env if you care.
+      LANGFUSE_INIT_ORG_ID: hackathon
+      LANGFUSE_INIT_ORG_NAME: Hackathon
+      LANGFUSE_INIT_PROJECT_ID: incident-agent
+      LANGFUSE_INIT_PROJECT_NAME: Incident Resolution Agent
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-pk-lf-0000000000000000000000000000000000}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-sk-lf-0000000000000000000000000000000000}
+      LANGFUSE_INIT_USER_EMAIL: ${LANGFUSE_INIT_USER_EMAIL:-agent@hackathon.local}
+      LANGFUSE_INIT_USER_NAME: Hackathon
+      LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_INIT_USER_PASSWORD:-hackathon123}
+    restart: unless-stopped
+
+  langfuse-worker:
+    image: langfuse/langfuse-worker:3
+    profiles: ["langfuse"]
+    depends_on:
+      langfuse-postgres:
+        condition: service_healthy
+      langfuse-clickhouse:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://postgres:${LANGFUSE_DB_PASSWORD:-change-me-postgres}@langfuse-postgres:5432/postgres
+      SALT: ${LANGFUSE_SALT:-change-me-salt}
+      ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
+      CLICKHOUSE_URL: http://langfuse-clickhouse:8123
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-change-me-clickhouse}
+      CLICKHOUSE_MIGRATION_URL: clickhouse://langfuse-clickhouse:9000
+      # Single-node ClickHouse has no Zookeeper, so migrations must use
+      # MergeTree rather than ReplicatedMergeTree ... ON CLUSTER.
+      CLICKHOUSE_CLUSTER_ENABLED: "false"
+      REDIS_CONNECTION_STRING: redis://langfuse-redis:6379
+      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://langfuse-minio:9000
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: minio
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-change-me-minio}
+      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
+    restart: unless-stopped
+
+  langfuse-postgres:
+    image: postgres:16-alpine
+    profiles: ["langfuse"]
+    environment:
+      POSTGRES_PASSWORD: ${LANGFUSE_DB_PASSWORD:-change-me-postgres}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - langfuse-postgres:/var/lib/postgresql/data
+
+  langfuse-clickhouse:
+    image: clickhouse/clickhouse-server:24.3
+    profiles: ["langfuse"]
+    environment:
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-change-me-clickhouse}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8123/ping || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - langfuse-clickhouse:/var/lib/clickhouse
+
+  langfuse-redis:
+    image: redis:7-alpine
+    profiles: ["langfuse"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  langfuse-minio:
+    image: minio/minio
+    profiles: ["langfuse"]
+    # Langfuse expects the bucket to already exist; MinIO does not create it.
+    # Without this, ingestion fails with NoSuchBucket and every trace is
+    # dropped while the agent itself keeps working.
+    # The image's entrypoint is `minio` itself, so it has to be overridden to
+    # run a shell that can create the bucket directory first.
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["mkdir -p /data/langfuse && exec minio server /data --console-address ':9001'"]
+    environment:
+      MINIO_ROOT_USER: minio
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-change-me-minio}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9000/minio/health/live || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - langfuse-minio:/data
+
+volumes:
+  agent-data:
+  langfuse-postgres:
+  langfuse-clickhouse:
+  langfuse-minio:
