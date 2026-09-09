@@ -1,0 +1,53 @@
+---
+config:
+  flowchart:
+    curve: linear
+---
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	ingest(ingest)
+	triage(triage)
+	investigate_logs(investigate_logs)
+	investigate_metrics(investigate_metrics)
+	investigate_knowledge_base(investigate_knowledge_base)
+	investigate_history(investigate_history)
+	out_of_scope(out_of_scope)
+	diagnose(diagnose)
+	plan_remediation(plan_remediation)
+	human_approval(human_approval)
+	execute(execute)
+	verify(verify)
+	replan(replan)
+	close(close)
+	escalate(escalate)
+	report(report)
+	__end__([<p>__end__</p>]):::last
+	__start__ --> ingest;
+	close --> report;
+	diagnose --> plan_remediation;
+	escalate --> report;
+	execute --> verify;
+	human_approval -.-> escalate;
+	human_approval -.-> execute;
+	ingest --> triage;
+	investigate_history --> diagnose;
+	investigate_knowledge_base --> diagnose;
+	investigate_logs --> diagnose;
+	investigate_metrics --> diagnose;
+	out_of_scope --> report;
+	plan_remediation -.-> execute;
+	plan_remediation -.-> human_approval;
+	replan --> plan_remediation;
+	triage -.-> investigate_history;
+	triage -.-> investigate_knowledge_base;
+	triage -.-> investigate_logs;
+	triage -.-> investigate_metrics;
+	triage -.-> out_of_scope;
+	verify -.-> close;
+	verify -.-> escalate;
+	verify -.-> replan;
+	report --> __end__;
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc
+
