@@ -1,6 +1,24 @@
 .venv/
+
+# Never commit credentials, in any variant. `.env` alone did not cover
+# `.env.backup`, and a stray backup file leaked real keys into a commit.
 .env
+.env.*
+!.env.example
 __pycache__/
 *.pyc
 .pytest_cache/
+.ruff_cache/
 .vscode/
+
+# Runtime state — checkpoints are rebuilt, never shared.
+# Anchored to the repo root so it cannot swallow package data such as
+# src/hackathon_agent/mocks/data/, which must be committed.
+*.sqlite
+*.sqlite-journal
+/data/
+
+STATUS.md/
+
+# macOS
+.DS_Store
