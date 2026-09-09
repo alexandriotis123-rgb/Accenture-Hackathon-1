@@ -1,0 +1,47 @@
+[
+  {
+    "incident_id": "INC-0871",
+    "service": "payment-service",
+    "opened": "2026-06-14T09:12:00Z",
+    "summary": "Payment failures during checkout peak; pool utilization pinned at 100%.",
+    "root_cause": "Connection pool ceiling too low for peak concurrency after a traffic increase.",
+    "resolution": "scale_connection_pool from 100 to 180; recovered in 6 minutes.",
+    "fault_archetype": "db_pool_exhaustion"
+  },
+  {
+    "incident_id": "INC-0644",
+    "service": "payment-service",
+    "opened": "2026-03-02T21:40:00Z",
+    "summary": "Elevated card decline rate traced to gateway timeouts.",
+    "root_cause": "Upstream card gateway degradation.",
+    "resolution": "enable_circuit_breaker; provider resolved within the hour.",
+    "fault_archetype": "upstream_dependency_failure"
+  },
+  {
+    "incident_id": "INC-0790",
+    "service": "identity-service",
+    "opened": "2026-05-28T07:05:00Z",
+    "summary": "Widespread login failures shortly after a scheduled key rotation.",
+    "root_cause": "Stale JWKS cache; service validated against a retired signing key.",
+    "resolution": "rotate_signing_key and cache refresh; recovered in 11 minutes.",
+    "fault_archetype": "jwt_signing_key_mismatch"
+  },
+  {
+    "incident_id": "INC-0912",
+    "service": "order-service",
+    "opened": "2026-07-19T13:22:00Z",
+    "summary": "Order search latency grew from 300ms to several seconds over one hour.",
+    "root_cause": "Index dropped by a migration; planner fell back to sequential scan.",
+    "resolution": "rebuild_query_index; latency returned to baseline. A cache clear was attempted first and had no effect.",
+    "fault_archetype": "slow_query_missing_index"
+  },
+  {
+    "incident_id": "INC-0523",
+    "service": "inventory-service",
+    "opened": "2026-02-11T04:48:00Z",
+    "summary": "Repeated pod restarts during nightly reconciliation.",
+    "root_cause": "Heap leak in the reconciliation job.",
+    "resolution": "restart_service to restore capacity; permanent fix shipped by the owning team.",
+    "fault_archetype": "memory_leak_oom"
+  }
+]
